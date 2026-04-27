@@ -1,0 +1,1733 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Цифровой двойник реактора каталитического дегидрирования</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation"></script>
+    <style>
+      :root {
+          --bg-primary: #0a0e17;
+          --bg-secondary: #111827;
+          --bg-card: #1a2332;
+          --accent-blue: #3b82f6;
+          --accent-cyan: #06b6d4;
+          --accent-green: #10b981;
+          --accent-yellow: #f59e0b;
+          --accent-red: #ef4444;
+          --accent-purple: #8b5cf6;
+          --text-primary: #f8fafc;
+          --text-secondary: #94a3b8;
+          --border-color: #334155;
+      }
+
+      * {
+          margin: 0;
+          padding: 0;
+          box-sizing: border-box;
+      }
+
+      body {
+          font-family: 'Segoe UI', system-ui, sans-serif;
+          background: var(--bg-primary);
+          color: var(--text-primary);
+          min-height: 100vh;
+          overflow-x: hidden;
+      }
+
+      .header {
+          background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-card) 100%);
+          padding: 15px 30px;
+          border-bottom: 1px solid var(--border-color);
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+      }
+
+      .header h1 {
+          font-size: 1.4rem;
+          background: linear-gradient(90deg, var(--accent-cyan), var(--accent-blue));
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+          background-clip: text;
+      }
+
+      .status-indicators {
+          display: flex;
+          gap: 20px;
+      }
+
+      .status-item {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 0.85rem;
+      }
+
+      .status-dot {
+          width: 10px;
+          height: 10px;
+          border-radius: 50%;
+          animation: pulse 2s infinite;
+      }
+
+      .status-dot.online { background: var(--accent-green); }
+      .status-dot.syncing { background: var(--accent-yellow); }
+      .status-dot.warning { background: var(--accent-red); }
+
+      @keyframes pulse {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.5; }
+      }
+
+      .main-container {
+          display: grid;
+          grid-template-columns: 280px 1fr 320px;
+          gap: 15px;
+          padding: 15px;
+          height: calc(100vh - 70px);
+      }
+
+      .panel {
+          background: var(--bg-card);
+          border-radius: 12px;
+          border: 1px solid var(--border-color);
+          overflow: hidden;
+      }
+
+      .panel-header {
+          padding: 12px 15px;
+          background: var(--bg-secondary);
+          border-bottom: 1px solid var(--border-color);
+          font-size: 0.9rem;
+          font-weight: 600;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+      }
+
+      .panel-content {
+          padding: 15px;
+          height: calc(100% - 45px);
+          overflow-y: auto;
+      }
+
+      /* Левая панель - Управление */
+      .left-panel {
+          display: flex;
+          flex-direction: column;
+          gap: 15px;
+      }
+
+      .control-group {
+          margin-bottom: 15px;
+      }
+
+      .control-group label {
+          display: block;
+          font-size: 0.75rem;
+          color: var(--text-secondary);
+          margin-bottom: 6px;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+      }
+
+      .slider-container {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+      }
+
+      .slider {
+          flex: 1;
+          -webkit-appearance: none;
+          height: 6px;
+          border-radius: 3px;
+          background: var(--bg-secondary);
+          outline: none;
+      }
+
+      .slider::-webkit-slider-thumb {
+          -webkit-appearance: none;
+          width: 16px;
+          height: 16px;
+          border-radius: 50%;
+          background: var(--accent-cyan);
+          cursor: pointer;
+          box-shadow: 0 0 10px rgba(6, 182, 212, 0.5);
+      }
+
+      .slider-value {
+          min-width: 60px;
+          text-align: right;
+          font-size: 0.9rem;
+          color: var(--accent-cyan);
+          font-weight: 600;
+      }
+
+      .btn {
+          width: 100%;
+          padding: 10px 15px;
+          border: none;
+          border-radius: 8px;
+          font-size: 0.85rem;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all 0.3s;
+          margin-bottom: 8px;
+      }
+
+      .btn-primary {
+          background: linear-gradient(135deg, var(--accent-blue), var(--accent-cyan));
+          color: white;
+      }
+
+      .btn-primary:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 5px 20px rgba(59, 130, 246, 0.4);
+      }
+
+      .btn-warning {
+          background: linear-gradient(135deg, var(--accent-yellow), #d97706);
+          color: white;
+      }
+
+      .btn-danger {
+          background: linear-gradient(135deg, var(--accent-red), #dc2626);
+          color: white;
+      }
+
+      .btn-success {
+          background: linear-gradient(135deg, var(--accent-green), #059669);
+          color: white;
+      }
+
+      /* Центральная панель */
+      .center-panel {
+          display: grid;
+          grid-template-rows: 1fr 1fr;
+          gap: 15px;
+      }
+
+      .reactor-view {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 15px;
+      }
+
+      /* SVG реактор */
+      .reactor-svg-container {
+          position: relative;
+          height: 100%;
+      }
+
+      .reactor-svg {
+          width: 100%;
+          height: 100%;
+      }
+
+      /* Тепловая карта */
+      .heatmap-container {
+          position: relative;
+      }
+
+      .heatmap-canvas {
+          width: 100%;
+          height: 200px;
+          border-radius: 8px;
+      }
+
+      .heatmap-legend {
+          display: flex;
+          justify-content: space-between;
+          margin-top: 8px;
+          font-size: 0.75rem;
+          color: var(--text-secondary);
+      }
+
+      .legend-gradient {
+          height: 10px;
+          flex: 1;
+          margin: 0 10px;
+          border-radius: 5px;
+          background: linear-gradient(90deg, #3b82f6, #10b981, #f59e0b, #ef4444);
+      }
+
+      /* Графики нижняя часть */
+      .charts-row {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 15px;
+      }
+
+      .chart-container {
+          height: 100%;
+      }
+
+      .chart-wrapper {
+          height: calc(100% - 45px);
+          padding: 10px;
+      }
+
+      /* Правая панель - Аналитика */
+      .right-panel {
+          display: flex;
+          flex-direction: column;
+          gap: 15px;
+      }
+
+      .kpi-grid {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 10px;
+      }
+
+      .kpi-card {
+          background: var(--bg-secondary);
+          padding: 12px;
+          border-radius: 8px;
+          text-align: center;
+      }
+
+      .kpi-value {
+          font-size: 1.4rem;
+          font-weight: 700;
+          background: linear-gradient(135deg, var(--accent-cyan), var(--accent-green));
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+          background-clip: text;
+      }
+
+      .kpi-label {
+          font-size: 0.7rem;
+          color: var(--text-secondary);
+          margin-top: 4px;
+          text-transform: uppercase;
+      }
+
+      .model-levels {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+      }
+
+      .model-level {
+          background: var(--bg-secondary);
+          padding: 12px;
+          border-radius: 8px;
+          border-left: 3px solid var(--accent-cyan);
+      }
+
+      .model-level.molecular { border-left-color: var(--accent-purple); }
+      .model-level.kinetic { border-left-color: var(--accent-blue); }
+      .model-level.apparatus { border-left-color: var(--accent-green); }
+
+      .level-title {
+          font-size: 0.8rem;
+          font-weight: 600;
+          margin-bottom: 8px;
+      }
+
+      .level-params {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+      }
+
+      .param-row {
+          display: flex;
+          justify-content: space-between;
+          font-size: 0.75rem;
+      }
+
+      .param-name { color: var(--text-secondary); }
+      .param-value { color: var(--accent-cyan); font-weight: 500; }
+
+      /* Сценарный анализ */
+      .scenario-panel {
+          flex: 1;
+      }
+
+      .scenario-select {
+          width: 100%;
+          padding: 8px 12px;
+          background: var(--bg-secondary);
+          border: 1px solid var(--border-color);
+          border-radius: 6px;
+          color: var(--text-primary);
+          font-size: 0.85rem;
+          margin-bottom: 10px;
+      }
+
+      .scenario-result {
+          background: var(--bg-secondary);
+          padding: 12px;
+          border-radius: 8px;
+          font-size: 0.8rem;
+          line-height: 1.5;
+      }
+
+      .scenario-impact {
+          margin-top: 10px;
+          padding: 8px;
+          border-radius: 6px;
+      }
+
+      .impact-positive { background: rgba(16, 185, 129, 0.2); border: 1px solid var(--accent-green); }
+      .impact-negative { background: rgba(239, 68, 68, 0.2); border: 1px solid var(--accent-red); }
+      .impact-neutral { background: rgba(245, 158, 11, 0.2); border: 1px solid var(--accent-yellow); }
+
+      /* Анимации потоков */
+      .flow-animation {
+          stroke-dasharray: 10, 5;
+          animation: flowMove 1s linear infinite;
+      }
+
+      @keyframes flowMove {
+          to { stroke-dashoffset: -15; }
+      }
+
+      /* Калибровка */
+      .calibration-status {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          padding: 10px;
+          background: var(--bg-secondary);
+          border-radius: 8px;
+          margin-bottom: 10px;
+      }
+
+      .calibration-bar {
+          flex: 1;
+          height: 6px;
+          background: var(--bg-primary);
+          border-radius: 3px;
+          overflow: hidden;
+      }
+
+      .calibration-progress {
+          height: 100%;
+          background: linear-gradient(90deg, var(--accent-cyan), var(--accent-green));
+          transition: width 0.5s;
+      }
+
+      /* Предупреждения */
+      .alerts-container {
+          max-height: 100px;
+          overflow-y: auto;
+      }
+
+      .alert-item {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 8px 10px;
+          background: var(--bg-secondary);
+          border-radius: 6px;
+          margin-bottom: 6px;
+          font-size: 0.75rem;
+          border-left: 3px solid var(--accent-yellow);
+      }
+
+      .alert-item.critical { border-left-color: var(--accent-red); }
+      .alert-item.info { border-left-color: var(--accent-blue); }
+
+      /* Прогноз дезактивации */
+      .deactivation-chart {
+          height: 120px;
+      }
+
+      /* Таблица оптимизации */
+      .optimization-table {
+          width: 100%;
+          font-size: 0.75rem;
+      }
+
+      .optimization-table th,
+      .optimization-table td {
+          padding: 6px 8px;
+          text-align: left;
+          border-bottom: 1px solid var(--border-color);
+      }
+
+      .optimization-table th {
+          color: var(--text-secondary);
+          font-weight: 500;
+      }
+
+      .opt-current { color: var(--text-secondary); }
+      .opt-optimal { color: var(--accent-green); font-weight: 600; }
+      .opt-delta {
+          font-size: 0.7rem;
+          padding: 2px 6px;
+          border-radius: 4px;
+      }
+      .opt-delta.positive { background: rgba(16, 185, 129, 0.2); color: var(--accent-green); }
+      .opt-delta.negative { background: rgba(239, 68, 68, 0.2); color: var(--accent-red); }
+
+      /* Таб система */
+      .tabs {
+          display: flex;
+          gap: 5px;
+          padding: 5px;
+          background: var(--bg-secondary);
+          border-radius: 8px;
+          margin-bottom: 10px;
+      }
+
+      .tab {
+          flex: 1;
+          padding: 8px;
+          text-align: center;
+          font-size: 0.75rem;
+          border-radius: 6px;
+          cursor: pointer;
+          transition: all 0.3s;
+          color: var(--text-secondary);
+      }
+
+      .tab.active {
+          background: var(--accent-blue);
+          color: white;
+      }
+
+      .tab-content { display: none; }
+      .tab-content.active { display: block; }
+
+      /* Scrollbar */
+      ::-webkit-scrollbar {
+          width: 6px;
+      }
+
+      ::-webkit-scrollbar-track {
+          background: var(--bg-secondary);
+      }
+
+      ::-webkit-scrollbar-thumb {
+          background: var(--border-color);
+          border-radius: 3px;
+      }
+
+      ::-webkit-scrollbar-thumb:hover {
+          background: var(--accent-cyan);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="header">
+      <h1>🔬 Цифровой двойник реактора каталитического дегидрирования</h1>
+      <div class="status-indicators">
+        <div class="status-item">
+          <span class="status-dot online" id="physicalStatus"></span>
+          <span>Физический реактор</span>
+        </div>
+        <div class="status-item">
+          <span class="status-dot syncing" id="modelStatus"></span>
+          <span>Синхронизация модели</span>
+        </div>
+        <div class="status-item">
+          <span class="status-dot online" id="controlStatus"></span>
+          <span>Система управления</span>
+        </div>
+        <div class="status-item">
+          <span id="currentTime">--:--:--</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-container">
+      <!-- Левая панель - Управление -->
+      <div class="left-panel">
+        <div class="panel">
+          <div class="panel-header">⚙️ Управление процессом</div>
+          <div class="panel-content">
+            <div class="control-group">
+              <label>Температура реактора (°C)</label>
+              <div class="slider-container">
+                <input
+                  type="range"
+                  class="slider"
+                  id="tempSlider"
+                  min="200"
+                  max="400"
+                  value="320"
+                />
+                <span class="slider-value" id="tempValue">320°C</span>
+              </div>
+            </div>
+            <div class="control-group">
+              <label>Давление (атм)</label>
+              <div class="slider-container">
+                <input
+                  type="range"
+                  class="slider"
+                  id="pressureSlider"
+                  min="1"
+                  max="10"
+                  value="3"
+                  step="0.1"
+                />
+                <span class="slider-value" id="pressureValue">3.0 атм</span>
+              </div>
+            </div>
+            <div class="control-group">
+              <label>Расход сырья (м³/ч)</label>
+              <div class="slider-container">
+                <input
+                  type="range"
+                  class="slider"
+                  id="flowSlider"
+                  min="50"
+                  max="200"
+                  value="120"
+                />
+                <span class="slider-value" id="flowValue">120 м³/ч</span>
+              </div>
+            </div>
+            <div class="control-group">
+              <label>Соотношение H₂/HC</label>
+              <div class="slider-container">
+                <input
+                  type="range"
+                  class="slider"
+                  id="ratioSlider"
+                  min="2"
+                  max="8"
+                  value="5"
+                  step="0.1"
+                />
+                <span class="slider-value" id="ratioValue">5.0</span>
+              </div>
+            </div>
+            <button class="btn btn-primary" onclick="applyOptimalSettings()">
+              🎯 Применить оптимум
+            </button>
+            <button class="btn btn-success" onclick="runCalibration()">
+              🔄 Калибровка модели
+            </button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">🧪 Катализатор (Pd/Al₂O₃)</div>
+          <div class="panel-content">
+            <div class="kpi-grid">
+              <div class="kpi-card">
+                <div class="kpi-value" id="catalystActivity">87%</div>
+                <div class="kpi-label">Активность</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-value" id="catalystLife">142</div>
+                <div class="kpi-label">Дней работы</div>
+              </div>
+            </div>
+            <div class="calibration-status">
+              <span style="font-size: 0.75rem;">Дезактивация:</span>
+              <div class="calibration-bar">
+                <div
+                  class="calibration-progress"
+                  id="deactivationBar"
+                  style="width: 13%"
+                ></div>
+              </div>
+              <span style="font-size: 0.75rem;" id="deactivationPercent"
+                >13%</span
+              >
+            </div>
+            <button class="btn btn-warning" onclick="predictRegeneration()">
+              📊 Прогноз регенерации
+            </button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">⚠️ Предупреждения</div>
+          <div class="panel-content alerts-container" id="alertsContainer">
+            <div class="alert-item info">
+              ℹ️ Система работает в штатном режиме
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Центральная панель -->
+      <div class="center-panel">
+        <div class="reactor-view">
+          <div class="panel">
+            <div class="panel-header">🏭 Схема реактора</div>
+            <div class="panel-content reactor-svg-container">
+              <svg class="reactor-svg" viewBox="0 0 400 300" id="reactorSVG">
+                <!-- Фон -->
+                <defs>
+                  <linearGradient
+                    id="tempGrad"
+                    x1="0%"
+                    y1="0%"
+                    x2="0%"
+                    y2="100%"
+                  >
+                    <stop offset="0%" style="stop-color:#ef4444" />
+                    <stop offset="50%" style="stop-color:#f59e0b" />
+                    <stop offset="100%" style="stop-color:#3b82f6" />
+                  </linearGradient>
+                  <linearGradient
+                    id="flowGrad"
+                    x1="0%"
+                    y1="0%"
+                    x2="100%"
+                    y2="0%"
+                  >
+                    <stop offset="0%" style="stop-color:#06b6d4" />
+                    <stop offset="100%" style="stop-color:#10b981" />
+                  </linearGradient>
+                </defs>
+
+                <!-- Корпус реактора -->
+                <rect
+                  x="120"
+                  y="40"
+                  width="160"
+                  height="220"
+                  rx="15"
+                  fill="#1e293b"
+                  stroke="#475569"
+                  stroke-width="3"
+                />
+
+                <!-- Слои катализатора -->
+                <rect
+                  x="135"
+                  y="60"
+                  width="130"
+                  height="40"
+                  rx="5"
+                  fill="#4a5568"
+                  id="layer1"
+                />
+                <rect
+                  x="135"
+                  y="110"
+                  width="130"
+                  height="40"
+                  rx="5"
+                  fill="#4a5568"
+                  id="layer2"
+                />
+                <rect
+                  x="135"
+                  y="160"
+                  width="130"
+                  height="40"
+                  rx="5"
+                  fill="#4a5568"
+                  id="layer3"
+                />
+                <rect
+                  x="135"
+                  y="210"
+                  width="130"
+                  height="35"
+                  rx="5"
+                  fill="#4a5568"
+                  id="layer4"
+                />
+
+                <!-- Температурные индикаторы -->
+                <circle cx="290" cy="80" r="8" fill="#ef4444" id="temp1">
+                  <animate
+                    attributeName="opacity"
+                    values="1;0.5;1"
+                    dur="2s"
+                    repeatCount="indefinite"
+                  />
+                </circle>
+                <circle cx="290" cy="130" r="8" fill="#f59e0b" id="temp2">
+                  <animate
+                    attributeName="opacity"
+                    values="1;0.5;1"
+                    dur="2s"
+                    repeatCount="indefinite"
+                    begin="0.5s"
+                  />
+                </circle>
+                <circle cx="290" cy="180" r="8" fill="#10b981" id="temp3">
+                  <animate
+                    attributeName="opacity"
+                    values="1;0.5;1"
+                    dur="2s"
+                    repeatCount="indefinite"
+                    begin="1s"
+                  />
+                </circle>
+                <circle cx="290" cy="225" r="8" fill="#3b82f6" id="temp4">
+                  <animate
+                    attributeName="opacity"
+                    values="1;0.5;1"
+                    dur="2s"
+                    repeatCount="indefinite"
+                    begin="1.5s"
+                  />
+                </circle>
+
+                <!-- Входной поток -->
+                <path
+                  d="M30,80 L120,80"
+                  stroke="url(#flowGrad)"
+                  stroke-width="4"
+                  class="flow-animation"
+                  fill="none"
+                />
+                <rect
+                  x="10"
+                  y="65"
+                  width="25"
+                  height="30"
+                  rx="3"
+                  fill="#334155"
+                  stroke="#06b6d4"
+                  stroke-width="2"
+                />
+                <text
+                  x="22"
+                  y="85"
+                  font-size="8"
+                  fill="#06b6d4"
+                  text-anchor="middle"
+                >
+                  IN
+                </text>
+
+                <!-- Выходной поток -->
+                <path
+                  d="M280,250 L370,250"
+                  stroke="url(#flowGrad)"
+                  stroke-width="4"
+                  class="flow-animation"
+                  fill="none"
+                />
+                <rect
+                  x="365"
+                  y="235"
+                  width="25"
+                  height="30"
+                  rx="3"
+                  fill="#334155"
+                  stroke="#10b981"
+                  stroke-width="2"
+                />
+                <text
+                  x="377"
+                  y="255"
+                  font-size="8"
+                  fill="#10b981"
+                  text-anchor="middle"
+                >
+                  OUT
+                </text>
+
+                <!-- H2 рециркуляция -->
+                <path
+                  d="M200,260 L200,285 L50,285 L50,100 L120,100"
+                  stroke="#8b5cf6"
+                  stroke-width="3"
+                  stroke-dasharray="5,3"
+                  fill="none"
+                  class="flow-animation"
+                />
+                <text
+                  x="50"
+                  y="200"
+                  font-size="10"
+                  fill="#8b5cf6"
+                  transform="rotate(-90 50 200)"
+                >
+                  H₂ рецикл
+                </text>
+
+                <!-- Датчики -->
+                <g id="sensors">
+                  <circle
+                    cx="105"
+                    cy="80"
+                    r="6"
+                    fill="#8b5cf6"
+                    stroke="white"
+                    stroke-width="1"
+                  />
+                  <text x="90" y="70" font-size="7" fill="#a5b4fc">P₁</text>
+
+                  <circle
+                    cx="295"
+                    cy="180"
+                    r="6"
+                    fill="#8b5cf6"
+                    stroke="white"
+                    stroke-width="1"
+                  />
+                  <text x="300" y="175" font-size="7" fill="#a5b4fc">T₃</text>
+                </g>
+
+                <!-- Метки температуры -->
+                <text
+                  x="310"
+                  y="85"
+                  font-size="10"
+                  fill="#ef4444"
+                  id="tempLabel1"
+                >
+                  345°C
+                </text>
+                <text
+                  x="310"
+                  y="135"
+                  font-size="10"
+                  fill="#f59e0b"
+                  id="tempLabel2"
+                >
+                  328°C
+                </text>
+                <text
+                  x="310"
+                  y="185"
+                  font-size="10"
+                  fill="#10b981"
+                  id="tempLabel3"
+                >
+                  312°C
+                </text>
+                <text
+                  x="310"
+                  y="230"
+                  font-size="10"
+                  fill="#3b82f6"
+                  id="tempLabel4"
+                >
+                  295°C
+                </text>
+
+                <!-- Теплообменник -->
+                <rect
+                  x="120"
+                  y="265"
+                  width="80"
+                  height="20"
+                  rx="3"
+                  fill="#334155"
+                  stroke="#f59e0b"
+                  stroke-width="2"
+                />
+                <text
+                  x="160"
+                  y="278"
+                  font-size="8"
+                  fill="#f59e0b"
+                  text-anchor="middle"
+                >
+                  ⚡ Нагрев
+                </text>
+              </svg>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">🌡️ Тепловая карта CFD</div>
+            <div class="panel-content heatmap-container">
+              <canvas id="heatmapCanvas" class="heatmap-canvas"></canvas>
+              <div class="heatmap-legend">
+                <span>280°C</span>
+                <div class="legend-gradient"></div>
+                <span>360°C</span>
+              </div>
+              <div style="margin-top: 15px;">
+                <div class="param-row">
+                  <span class="param-name">Макс. температура:</span>
+                  <span class="param-value" id="maxTemp">352°C</span>
+                </div>
+                <div class="param-row">
+                  <span class="param-name">Мин. температура:</span>
+                  <span class="param-value" id="minTemp">289°C</span>
+                </div>
+                <div class="param-row">
+                  <span class="param-name">ΔT (перепад):</span>
+                  <span class="param-value" id="deltaTemp">63°C</span>
+                </div>
+                <div class="param-row">
+                  <span class="param-name">Горячие точки:</span>
+                  <span class="param-value" id="hotspots">2 зоны</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="charts-row">
+          <div class="panel chart-container">
+            <div class="panel-header">📈 Конверсия и выход</div>
+            <div class="chart-wrapper">
+              <canvas id="conversionChart"></canvas>
+            </div>
+          </div>
+          <div class="panel chart-container">
+            <div class="panel-header">🌡️ Температурный профиль</div>
+            <div class="chart-wrapper">
+              <canvas id="temperatureChart"></canvas>
+            </div>
+          </div>
+          <div class="panel chart-container">
+            <div class="panel-header">⚗️ Состав продукта</div>
+            <div class="chart-wrapper">
+              <canvas id="compositionChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Правая панель - Аналитика -->
+      <div class="right-panel">
+        <div class="panel">
+          <div class="panel-header">📊 KPI процесса</div>
+          <div class="panel-content">
+            <div class="kpi-grid">
+              <div class="kpi-card">
+                <div class="kpi-value" id="kpiConversion">94.2%</div>
+                <div class="kpi-label">Конверсия</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-value" id="kpiSelectivity">89.7%</div>
+                <div class="kpi-label">Селективность</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-value" id="kpiYield">84.5%</div>
+                <div class="kpi-label">Выход алкена</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-value" id="kpiEfficiency">91.3%</div>
+                <div class="kpi-label">Энергоэфф.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">🔬 Мультимасштабная модель</div>
+          <div class="panel-content">
+            <div class="model-levels">
+              <div class="model-level molecular">
+                <div class="level-title">⚛️ Молекулярный уровень</div>
+                <div class="level-params">
+                  <div class="param-row">
+                    <span class="param-name">E активации:</span>
+                    <span class="param-value" id="activationEnergy"
+                      >68.4 кДж/моль</span
+                    >
+                  </div>
+                  <div class="param-row">
+                    <span class="param-name">Покрытие Pd:</span>
+                    <span class="param-value" id="pdCoverage">0.73</span>
+                  </div>
+                  <div class="param-row">
+                    <span class="param-name">Адсорбция:</span>
+                    <span class="param-value" id="adsorption"
+                      >-42.1 кДж/моль</span
+                    >
+                  </div>
+                </div>
+              </div>
+              <div class="model-level kinetic">
+                <div class="level-title">⚗️ Кинетический уровень</div>
+                <div class="level-params">
+                  <div class="param-row">
+                    <span class="param-name">k реакции:</span>
+                    <span class="param-value" id="reactionRate">2.34×10⁻³</span>
+                  </div>
+                  <div class="param-row">
+                    <span class="param-name">Тепловыдел.:</span>
+                    <span class="param-value" id="heatRelease">124.6 кВт</span>
+                  </div>
+                  <div class="param-row">
+                    <span class="param-name">Порядок р-ции:</span>
+                    <span class="param-value">1.2</span>
+                  </div>
+                </div>
+              </div>
+              <div class="model-level apparatus">
+                <div class="level-title">🏭 Аппаратный уровень (CFD)</div>
+                <div class="level-params">
+                  <div class="param-row">
+                    <span class="param-name">Re число:</span>
+                    <span class="param-value" id="reynoldsNum">4,250</span>
+                  </div>
+                  <div class="param-row">
+                    <span class="param-name">ΔP слоя:</span>
+                    <span class="param-value" id="pressureDrop">0.12 атм</span>
+                  </div>
+                  <div class="param-row">
+                    <span class="param-name">Nu число:</span>
+                    <span class="param-value" id="nusseltNum">85.3</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="calibration-status" style="margin-top: 10px;">
+              <span style="font-size: 0.75rem;">Точность модели:</span>
+              <div class="calibration-bar">
+                <div
+                  class="calibration-progress"
+                  id="modelAccuracy"
+                  style="width: 96%"
+                ></div>
+              </div>
+              <span style="font-size: 0.75rem;" id="accuracyPercent">96%</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel scenario-panel">
+          <div class="panel-header">🎯 Интеллектуальная аналитика</div>
+          <div class="panel-content">
+            <div class="tabs">
+              <div class="tab active" onclick="switchTab('optimization')">
+                Оптимизация
+              </div>
+              <div class="tab" onclick="switchTab('scenario')">Сценарии</div>
+              <div class="tab" onclick="switchTab('prediction')">Прогноз</div>
+            </div>
+
+            <div class="tab-content active" id="optimizationTab">
+              <table class="optimization-table">
+                <tr>
+                  <th>Параметр</th>
+                  <th>Текущ.</th>
+                  <th>Оптим.</th>
+                  <th>Δ</th>
+                </tr>
+                <tr>
+                  <td>T, °C</td>
+                  <td class="opt-current" id="optTempCurrent">320</td>
+                  <td class="opt-optimal" id="optTempOptimal">315</td>
+                  <td>
+                    <span class="opt-delta negative" id="optTempDelta">-5</span>
+                  </td>
+                </tr>
+                <tr>
+                  <td>P, атм</td>
+                  <td class="opt-current" id="optPressCurrent">3.0</td>
+                  <td class="opt-optimal" id="optPressOptimal">2.8</td>
+                  <td>
+                    <span class="opt-delta negative" id="optPressDelta"
+                      >-0.2</span
+                    >
+                  </td>
+                </tr>
+                <tr>
+                  <td>H₂/HC</td>
+                  <td class="opt-current" id="optRatioCurrent">5.0</td>
+                  <td class="opt-optimal" id="optRatioOptimal">5.5</td>
+                  <td>
+                    <span class="opt-delta positive" id="optRatioDelta"
+                      >+0.5</span
+                    >
+                  </td>
+                </tr>
+              </table>
+              <div
+                style="margin-top: 10px; padding: 8px; background: rgba(16, 185, 129, 0.15); border-radius: 6px; font-size: 0.75rem;"
+              >
+                💡 Ожидаемый прирост выхода:
+                <b style="color: var(--accent-green);">+2.3%</b>
+              </div>
+            </div>
+
+            <div class="tab-content" id="scenarioTab">
+              <select
+                class="scenario-select"
+                id="scenarioSelect"
+                onchange="runScenario()"
+              >
+                <option value="0">Выберите сценарий...</option>
+                <option value="1">↑ Увеличить производительность +20%</option>
+                <option value="2">↓ Снизить температуру на 30°C</option>
+                <option value="3">⚡ Аварийное отключение нагрева</option>
+                <option value="4">🔄 Смена катализатора</option>
+              </select>
+              <div class="scenario-result" id="scenarioResult">
+                Выберите сценарий для анализа "что если"...
+              </div>
+            </div>
+
+            <div class="tab-content" id="predictionTab">
+              <div style="font-size: 0.8rem; margin-bottom: 10px;">
+                📉 Прогноз дезактивации катализатора
+              </div>
+              <canvas id="predictionChart" class="deactivation-chart"></canvas>
+              <div class="param-row" style="margin-top: 10px;">
+                <span class="param-name">До регенерации:</span>
+                <span class="param-value" id="daysToRegen">~45 дней</span>
+              </div>
+              <div class="param-row">
+                <span class="param-name">Критич. активность:</span>
+                <span class="param-value">70%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      // Глобальные переменные состояния
+      let state = {
+          temperature: 320,
+          pressure: 3.0,
+          flowRate: 120,
+          h2Ratio: 5.0,
+          catalystActivity: 87,
+          catalystDays: 142,
+          conversion: 94.2,
+          selectivity: 89.7,
+          yield: 84.5,
+          efficiency: 91.3
+      };
+
+      // Исторические данные
+      let historyData = {
+          time: [],
+          conversion: [],
+          yield: [],
+          temperature: [],
+          composition: { alkene: [], alkane: [], h2: [] }
+      };
+
+      // Инициализация графиков
+      let conversionChart, temperatureChart, compositionChart, predictionChart;
+
+      function initCharts() {
+          // График конверсии и выхода
+          const convCtx = document.getElementById('conversionChart').getContext('2d');
+          conversionChart = new Chart(convCtx, {
+              type: 'line',
+              data: {
+                  labels: [],
+                  datasets: [{
+                      label: 'Конверсия',
+                      data: [],
+                      borderColor: '#3b82f6',
+                      backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                      fill: true,
+                      tension: 0.4
+                  }, {
+                      label: 'Выход',
+                      data: [],
+                      borderColor: '#10b981',
+                      backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                      fill: true,
+                      tension: 0.4
+                  }]
+              },
+              options: {
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  plugins: { legend: { display: true, position: 'top', labels: { boxWidth: 12, font: { size: 10 }, color: '#94a3b8' }}},
+                  scales: {
+                      x: { display: true, grid: { color: '#334155' }, ticks: { color: '#94a3b8', font: { size: 9 }}},
+                      y: { display: true, min: 70, max: 100, grid: { color: '#334155' }, ticks: { color: '#94a3b8', font: { size: 9 }}}
+                  }
+              }
+          });
+
+          // График температурного профиля
+          const tempCtx = document.getElementById('temperatureChart').getContext('2d');
+          temperatureChart = new Chart(tempCtx, {
+              type: 'line',
+              data: {
+                  labels: ['Вход', 'Слой 1', 'Слой 2', 'Слой 3', 'Слой 4', 'Выход'],
+                  datasets: [{
+                      label: 'T модель',
+                      data: [290, 345, 328, 312, 295, 285],
+                      borderColor: '#f59e0b',
+                      backgroundColor: 'rgba(245, 158, 11, 0.2)',
+                      fill: true,
+                      tension: 0.3
+                  }, {
+                      label: 'T датчики',
+                      data: [288, 342, 330, 310, 297, 283],
+                      borderColor: '#8b5cf6',
+                      borderDash: [5, 5],
+                      fill: false,
+                      tension: 0.3
+                  }]
+              },
+              options: {
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  plugins: { legend: { display: true, position: 'top', labels: { boxWidth: 12, font: { size: 10 }, color: '#94a3b8' }}},
+                  scales: {
+                      x: { display: true, grid: { color: '#334155' }, ticks: { color: '#94a3b8', font: { size: 9 }}},
+                      y: { display: true, min: 250, max: 380, grid: { color: '#334155' }, ticks: { color: '#94a3b8', font: { size: 9 }}}
+                  }
+              }
+          });
+
+          // График состава продукта
+          const compCtx = document.getElementById('compositionChart').getContext('2d');
+          compositionChart = new Chart(compCtx, {
+              type: 'doughnut',
+              data: {
+                  labels: ['Алкен (C₃H₆)', 'Алкан (C₃H₈)', 'H₂', 'Прочее'],
+                  datasets: [{
+                      data: [42, 8, 45, 5],
+                      backgroundColor: ['#10b981', '#f59e0b', '#3b82f6', '#6b7280'],
+                      borderWidth: 0
+                  }]
+              },
+              options: {
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  plugins: {
+                      legend: {
+                          display: true,
+                          position: 'right',
+                          labels: { boxWidth: 10, font: { size: 9 }, color: '#94a3b8', padding: 8 }
+                      }
+                  }
+              }
+          });
+
+          // График прогноза дезактивации
+          const predCtx = document.getElementById('predictionChart').getContext('2d');
+          predictionChart = new Chart(predCtx, {
+              type: 'line',
+              data: {
+                  labels: ['0', '30', '60', '90', '120', '150', '180'],
+                  datasets: [{
+                      label: 'Активность',
+                      data: [100, 95, 90, 85, 80, 75, 70],
+                      borderColor: '#ef4444',
+                      backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                      fill: true,
+                      tension: 0.4
+                  }]
+              },
+              options: {
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  plugins: { legend: { display: false }},
+                  scales: {
+                      x: { display: true, title: { display: true, text: 'Дни', color: '#64748b', font: { size: 9 }}, grid: { display: false }, ticks: { color: '#64748b', font: { size: 8 }}},
+                      y: { display: true, min: 60, max: 100, grid: { color: '#334155' }, ticks: { color: '#64748b', font: { size: 8 }}}
+                  }
+              }
+          });
+      }
+
+      // Рисование тепловой карты
+      function drawHeatmap() {
+          const canvas = document.getElementById('heatmapCanvas');
+          const ctx = canvas.getContext('2d');
+          canvas.width = canvas.offsetWidth;
+          canvas.height = canvas.offsetHeight;
+
+          const width = canvas.width;
+          const height = canvas.height;
+          const cols = 30;
+          const rows = 20;
+          const cellW = width / cols;
+          const cellH = height / rows;
+
+          for (let i = 0; i < rows; i++) {
+              for (let j = 0; j < cols; j++) {
+                  // Симуляция температурного поля с горячими точками
+                  let baseTemp = 300 + (i / rows) * 30;
+                  let noise = Math.sin(i * 0.5 + j * 0.3 + Date.now() * 0.001) * 15;
+
+                  // Горячие точки
+                  if (i > 3 && i < 7 && j > 10 && j < 15) {
+                      noise += 30;
+                  }
+                  if (i > 12 && i < 16 && j > 20 && j < 25) {
+                      noise += 25;
+                  }
+
+                  let temp = baseTemp + noise + (state.temperature - 320) * 0.5;
+                  let normalized = Math.max(0, Math.min(1, (temp - 280) / 80));
+
+                  let color = getHeatmapColor(normalized);
+                  ctx.fillStyle = color;
+                  ctx.fillRect(j * cellW, i * cellH, cellW + 1, cellH + 1);
+              }
+          }
+
+          // Обновление показателей
+          document.getElementById('maxTemp').textContent = Math.round(340 + (state.temperature - 320) * 0.5) + '°C';
+          document.getElementById('minTemp').textContent = Math.round(285 + (state.temperature - 320) * 0.3) + '°C';
+          document.getElementById('deltaTemp').textContent = Math.round(55 + Math.abs(state.temperature - 320) * 0.2) + '°C';
+      }
+
+      function getHeatmapColor(value) {
+          const colors = [
+              { pos: 0, r: 59, g: 130, b: 246 },
+              { pos: 0.33, r: 16, g: 185, b: 129 },
+              { pos: 0.66, r: 245, g: 158, b: 11 },
+              { pos: 1, r: 239, g: 68, b: 68 }
+          ];
+
+          let lower = colors[0], upper = colors[colors.length - 1];
+          for (let i = 0; i < colors.length - 1; i++) {
+              if (value >= colors[i].pos && value <= colors[i + 1].pos) {
+                  lower = colors[i];
+                  upper = colors[i + 1];
+                  break;
+              }
+          }
+
+          const range = upper.pos - lower.pos;
+          const factor = range === 0 ? 0 : (value - lower.pos) / range;
+
+          const r = Math.round(lower.r + (upper.r - lower.r) * factor);
+          const g = Math.round(lower.g + (upper.g - lower.g) * factor);
+          const b = Math.round(lower.b + (upper.b - lower.b) * factor);
+
+          return `rgb(${r},${g},${b})`;
+      }
+
+      // Обновление слайдеров
+      document.getElementById('tempSlider').addEventListener('input', function() {
+          state.temperature = parseInt(this.value);
+          document.getElementById('tempValue').textContent = this.value + '°C';
+          updateModel();
+      });
+
+      document.getElementById('pressureSlider').addEventListener('input', function() {
+          state.pressure = parseFloat(this.value);
+          document.getElementById('pressureValue').textContent = parseFloat(this.value).toFixed(1) + ' атм';
+          updateModel();
+      });
+
+      document.getElementById('flowSlider').addEventListener('input', function() {
+          state.flowRate = parseInt(this.value);
+          document.getElementById('flowValue').textContent = this.value + ' м³/ч';
+          updateModel();
+      });
+
+      document.getElementById('ratioSlider').addEventListener('input', function() {
+          state.h2Ratio = parseFloat(this.value);
+          document.getElementById('ratioValue').textContent = parseFloat(this.value).toFixed(1);
+          updateModel();
+      });
+
+      // Обновление модели при изменении параметров
+      function updateModel() {
+          // Кинетическая модель - расчет конверсии
+          const T = state.temperature;
+          const P = state.pressure;
+          const ratio = state.h2Ratio;
+          const activity = state.catalystActivity / 100;
+
+          // Уравнение Аррениуса для константы скорости
+          const Ea = 68400; // Дж/моль
+          const R = 8.314;
+          const k0 = 1e8;
+          const k = k0 * Math.exp(-Ea / (R * (T + 273)));
+
+          // Расчет конверсии (упрощенная модель)
+          let conversion = 100 * (1 - Math.exp(-k * activity * P / ratio * 0.0001));
+          conversion = Math.min(99, Math.max(50, conversion));
+
+          // Селективность зависит от температуры
+          let selectivity = 95 - (T - 300) * 0.15 + ratio * 0.5;
+          selectivity = Math.min(98, Math.max(70, selectivity));
+
+          // Выход продукта
+          let yieldVal = conversion * selectivity / 100;
+
+          // Энергоэффективность
+          let efficiency = 95 - Math.abs(T - 315) * 0.2 - Math.abs(P - 2.8) * 2;
+          efficiency = Math.min(98, Math.max(75, efficiency));
+
+          state.conversion = conversion;
+          state.selectivity = selectivity;
+          state.yield = yieldVal;
+          state.efficiency = efficiency;
+
+          // Обновление UI
+          updateUI();
+          updateAlerts();
+      }
+
+      function updateUI() {
+          document.getElementById('kpiConversion').textContent = state.conversion.toFixed(1) + '%';
+          document.getElementById('kpiSelectivity').textContent = state.selectivity.toFixed(1) + '%';
+          document.getElementById('kpiYield').textContent = state.yield.toFixed(1) + '%';
+          document.getElementById('kpiEfficiency').textContent = state.efficiency.toFixed(1) + '%';
+
+          // Молекулярный уровень
+          const Ea = 68.4 - (state.catalystActivity - 87) * 0.1;
+          document.getElementById('activationEnergy').textContent = Ea.toFixed(1) + ' кДж/моль';
+          document.getElementById('pdCoverage').textContent = (0.73 * state.catalystActivity / 100).toFixed(2);
+
+          // Кинетический уровень
+          document.getElementById('reactionRate').textContent = (2.34 * state.conversion / 94).toFixed(2) + '×10⁻³';
+          document.getElementById('heatRelease').textContent = (124.6 * state.conversion / 94).toFixed(1) + ' кВт';
+
+          // Аппаратный уровень
+          document.getElementById('reynoldsNum').textContent = Math.round(4250 * state.flowRate / 120).toLocaleString();
+          document.getElementById('pressureDrop').textContent = (0.12 * state.pressure / 3).toFixed(2) + ' атм';
+
+          // Оптимизационная таблица
+          document.getElementById('optTempCurrent').textContent = state.temperature;
+          document.getElementById('optPressCurrent').textContent = state.pressure.toFixed(1);
+          document.getElementById('optRatioCurrent').textContent = state.h2Ratio.toFixed(1);
+
+          // Температуры на схеме
+          const baseT = state.temperature;
+          document.getElementById('tempLabel1').textContent = Math.round(baseT + 25) + '°C';
+          document.getElementById('tempLabel2').textContent = Math.round(baseT + 8) + '°C';
+          document.getElementById('tempLabel3').textContent = Math.round(baseT - 8) + '°C';
+          document.getElementById('tempLabel4').textContent = Math.round(baseT - 25) + '°C';
+
+          // Обновление цветов слоев катализатора
+          const activity = state.catalystActivity;
+          const layerColors = [
+              `hsl(${activity * 1.2}, 50%, ${30 + activity * 0.2}%)`,
+              `hsl(${activity * 1.2}, 50%, ${30 + activity * 0.2}%)`,
+              `hsl(${activity * 1.2}, 50%, ${30 + activity * 0.2}%)`,
+              `hsl(${activity * 1.2}, 50%, ${30 + activity * 0.2}%)`
+          ];
+
+          for (let i = 1; i <= 4; i++) {
+              document.getElementById('layer' + i).setAttribute('fill', layerColors[i-1]);
+          }
+      }
+
+      function updateAlerts() {
+          const container = document.getElementById('alertsContainer');
+          let alerts = [];
+
+          if (state.temperature > 360) {
+              alerts.push({ type: 'critical', text: '⚠️ Критическая температура! Риск перегрева.' });
+          } else if (state.temperature > 340) {
+              alerts.push({ type: 'warning', text: '⚠️ Повышенная температура. Рекомендуется снизить.' });
+          }
+
+          if (state.catalystActivity < 75) {
+              alerts.push({ type: 'critical', text: '🔧 Требуется регенерация катализатора!' });
+          } else if (state.catalystActivity < 85) {
+              alerts.push({ type: 'warning', text: '📉 Снижение активности катализатора.' });
+          }
+
+          if (state.pressure > 8) {
+              alerts.push({ type: 'warning', text: '⚡ Высокое давление в системе.' });
+          }
+
+          if (state.yield < 80) {
+              alerts.push({ type: 'warning', text: '📊 Выход продукта ниже целевого.' });
+          }
+
+          if (alerts.length === 0) {
+              alerts.push({ type: 'info', text: 'ℹ️ Система работает в штатном режиме.' });
+          }
+
+          container.innerHTML = alerts.map(a =>
+              `<div class="alert-item ${a.type}">${a.text}</div>`
+          ).join('');
+      }
+
+      // Применить оптимальные настройки
+      function applyOptimalSettings() {
+          document.getElementById('tempSlider').value = 315;
+          document.getElementById('pressureSlider').value = 2.8;
+          document.getElementById('ratioSlider').value = 5.5;
+
+          state.temperature = 315;
+          state.pressure = 2.8;
+          state.h2Ratio = 5.5;
+
+          document.getElementById('tempValue').textContent = '315°C';
+          document.getElementById('pressureValue').textContent = '2.8 атм';
+          document.getElementById('ratioValue').textContent = '5.5';
+
+          updateModel();
+      }
+
+      // Калибровка модели
+      function runCalibration() {
+          const bar = document.getElementById('modelAccuracy');
+          const percent = document.getElementById('accuracyPercent');
+          let progress = 0;
+
+          document.getElementById('modelStatus').className = 'status-dot syncing';
+
+          const interval = setInterval(() => {
+              progress += 5;
+              bar.style.width = progress + '%';
+              percent.textContent = progress + '%';
+
+              if (progress >= 96) {
+                  clearInterval(interval);
+                  document.getElementById('modelStatus').className = 'status-dot online';
+              }
+          }, 100);
+      }
+
+      // Прогноз регенерации
+      function predictRegeneration() {
+          switchTab('prediction');
+          document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+          document.querySelectorAll('.tab')[2].classList.add('active');
+      }
+
+      // Переключение табов
+      function switchTab(tabName) {
+          document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+          document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+
+          document.getElementById(tabName + 'Tab').classList.add('active');
+          event.target.classList.add('active');
+      }
+
+      // Сценарный анализ
+      function runScenario() {
+          const scenario = document.getElementById('scenarioSelect').value;
+          const resultDiv = document.getElementById('scenarioResult');
+
+          const scenarios = {
+              '1': {
+                  text: 'При увеличении производительности на 20%:',
+                  impact: 'negative',
+                  details: '• Конверсия снизится на ~3-5%\n• Температура вырастет на 15-20°C\n• Риск локальных перегревов\n• Рекомендация: увеличить H₂/HC до 6.0'
+              },
+              '2': {
+                  text: 'При снижении температуры на 30°C:',
+                  impact: 'neutral',
+                  details: '• Конверсия снизится на ~8%\n• Селективность вырастет на 3%\n• Срок службы катализатора +50 дней\n• Общий экономический эффект нейтральный'
+              },
+              '3': {
+                  text: 'Аварийное отключение нагрева:',
+                  impact: 'negative',
+                  details: '• Температура упадет за 15 мин\n• Конверсия снизится до 40%\n• Требуется аварийная остановка\n• Время восстановления: 4-6 часов'
+              },
+              '4': {
+                  text: 'После смены катализатора:',
+                  impact: 'positive',
+                  details: '• Активность 100%\n• Конверсия вырастет на 8%\n• Оптимальная T снизится на 15°C\n• Экономический эффект: +$180K/год'
+              }
+          };
+
+          if (scenario === '0') {
+              resultDiv.innerHTML = 'Выберите сценарий для анализа "что если"...';
+              return;
+          }
+
+          const s = scenarios[scenario];
+          resultDiv.innerHTML = `
+              <strong>${s.text}</strong>
+              <div class="scenario-impact impact-${s.impact}" style="margin-top: 10px; white-space: pre-line;">
+                  ${s.details}
+              </div>
+          `;
+      }
+
+      // Обновление времени
+      function updateTime() {
+          const now = new Date();
+          document.getElementById('currentTime').textContent = now.toLocaleTimeString('ru-RU');
+      }
+
+      // Симуляция реального времени
+      function simulateRealTime() {
+          // Добавляем точку данных
+          const now = new Date();
+          const timeLabel = now.toLocaleTimeString('ru-RU', { minute: '2-digit', second: '2-digit' });
+
+          // Небольшие флуктуации
+          const convNoise = (Math.random() - 0.5) * 2;
+          const yieldNoise = (Math.random() - 0.5) * 2;
+
+          historyData.time.push(timeLabel);
+          historyData.conversion.push(state.conversion + convNoise);
+          historyData.yield.push(state.yield + yieldNoise);
+
+          // Ограничиваем историю
+          if (historyData.time.length > 20) {
+              historyData.time.shift();
+              historyData.conversion.shift();
+              historyData.yield.shift();
+          }
+
+          // Обновляем график конверсии
+          conversionChart.data.labels = historyData.time;
+          conversionChart.data.datasets[0].data = historyData.conversion;
+          conversionChart.data.datasets[1].data = historyData.yield;
+          conversionChart.update('none');
+
+          // Обновляем температурный профиль с шумом
+          const tempNoise = () => (Math.random() - 0.5) * 3;
+          const baseT = state.temperature;
+          temperatureChart.data.datasets[0].data = [
+              baseT - 30 + tempNoise(),
+              baseT + 25 + tempNoise(),
+              baseT + 8 + tempNoise(),
+              baseT - 8 + tempNoise(),
+              baseT - 25 + tempNoise(),
+              baseT - 35 + tempNoise()
+          ];
+          temperatureChart.data.datasets[1].data = [
+              baseT - 32 + tempNoise(),
+              baseT + 22 + tempNoise(),
+              baseT + 10 + tempNoise(),
+              baseT - 10 + tempNoise(),
+              baseT - 23 + tempNoise(),
+              baseT - 37 + tempNoise()
+          ];
+          temperatureChart.update('none');
+
+          // Обновляем состав продукта
+          const alkene = 40 + state.yield / 10 + (Math.random() - 0.5) * 2;
+          const alkane = 10 - state.selectivity / 20 + (Math.random() - 0.5);
+          const h2 = 45 + (Math.random() - 0.5) * 2;
+          compositionChart.data.datasets[0].data = [alkene, alkane, h2, 100 - alkene - alkane - h2];
+          compositionChart.update('none');
+
+          // Постепенная дезактивация катализатора
+          if (Math.random() < 0.1) {
+              state.catalystActivity = Math.max(60, state.catalystActivity - 0.05);
+              document.getElementById('catalystActivity').textContent = state.catalystActivity.toFixed(0) + '%';
+              document.getElementById('deactivationBar').style.width = (100 - state.catalystActivity) + '%';
+              document.getElementById('deactivationPercent').textContent = (100 - state.catalystActivity).toFixed(0) + '%';
+          }
+
+          // Обновляем тепловую карту
+          drawHeatmap();
+      }
+
+      // Инициализация
+      document.addEventListener('DOMContentLoaded', function() {
+          initCharts();
+          updateModel();
+          drawHeatmap();
+          updateTime();
+
+          // Обновление каждую секунду
+          setInterval(updateTime, 1000);
+          setInterval(simulateRealTime, 2000);
+
+          // Начальная симуляция для заполнения графиков
+          for (let i = 0; i < 10; i++) {
+              const time = new Date();
+              time.setSeconds(time.getSeconds() - (10 - i) * 2);
+              historyData.time.push(time.toLocaleTimeString('ru-RU', { minute: '2-digit', second: '2-digit' }));
+              historyData.conversion.push(state.conversion + (Math.random() - 0.5) * 3);
+              historyData.yield.push(state.yield + (Math.random() - 0.5) * 3);
+          }
+
+          conversionChart.data.labels = historyData.time;
+          conversionChart.data.datasets[0].data = historyData.conversion;
+          conversionChart.data.datasets[1].data = historyData.yield;
+          conversionChart.update();
+      });
+    </script>
+  </body>
+</html>
